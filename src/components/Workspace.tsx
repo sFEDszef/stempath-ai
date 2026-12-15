@@ -34,6 +34,8 @@ import { type Choice } from "@/lib/research/session";
 import { decidePedagogicalAction } from "@/lib/pedagogy/decisionEngine";
 import { SupportRecommendation } from "./SupportRecommendation";
 import { AIChallenge } from "./AIChallenge";
+import {WindTrialLab} from './WindTrialLab';
+import {emptyWindTrials,isWindTrialTask,readWindTrials,WIND_REVIEW,WIND_TRIAL_RECORD,type WindTrials} from '@/lib/stem/windTrials';
 import { CoachError } from "@/lib/coach";
 import type { Artifact, Message, StageId, SupportLevel, ChatRequest, STEMTask, LearningArtifacts as Thinking } from "@/types";
 export default function Workspace({task,initialProject,saveStatus,onSaveRetry,onProgress,onPersistCompletion,onNavigate,onLoadTask,research,researchVisible,onResearchReset,onResearchClear,onAssignTask,onHideResearch}:{initialProject:Project;saveStatus:"saved"|"saving"|"failed";onSaveRetry:()=>void;onProgress:(p:ProjectProgress)=>void;onPersistCompletion:(p:ProjectProgress)=>Promise<boolean>;onNavigate:(name:string)=>void;task:STEMTask;onLoadTask:()=>void;research:ResearchController;researchVisible:boolean;onResearchReset:(config:ResearchConfig,task?:STEMTask)=>void;onResearchClear:(all:boolean)=>void;onAssignTask:(task:STEMTask)=>void;onHideResearch:()=>void}) {
@@ -190,6 +192,7 @@ export default function Workspace({task,initialProject,saveStatus,onSaveRetry,on
     setActive(id);
     requestAnimationFrame(()=>{const el=document.getElementById("main");el?.focus();el?.scrollIntoView({behavior:"smooth"});});
     setCompletionWarning([]);
+    if(!coachEnabled)return;
     setConversations((prev) =>
       prev[id]?.length
         ? prev
@@ -199,7 +202,7 @@ export default function Workspace({task,initialProject,saveStatus,onSaveRetry,on
               {
                 id: crypto.randomUUID(),
                 role: "assistant",
-                text: `${task.title} · ${stages.find(s=>s.id===id)!.title}。${youngReply({...adaptiveRequest,stage:id,stageReady:!!readiness[id]?.ready,history:[],message:""},locale==='zh-CN')}`,
+                text: `${task.title} · ${stages.find(s=>s.id===id)!.title}。${youngReply({...adaptiveRequest,stage:id,stageReady:!!readiness[id]?.ready,priorReadiness:readiness[id],progressionHistory:[],history:[],message:""},locale==='zh-CN')}`,
                 suggestions: [],
               },
             ],
@@ -219,7 +222,7 @@ export default function Workspace({task,initialProject,saveStatus,onSaveRetry,on
 
       setResponseMode(response.mode);
       const assessment=parseReadiness(response.readiness,requestStage,response.readiness?.source??'DEMO');if(assessment)latchReady(requestStage,assessment);
-      setConversations(prev => ({...prev,[requestStage]:[...(prev[requestStage]??[]),{id:crypto.randomUUID(),role:"assistant",...response,dialogue:{intent:request.intent??'chat',replyTo:request.messageId,successful:true,receipt:response.roundReceipt}}]}));
+      setConversations(prev => ({...prev,[requestStage]:[...(prev[requestStage]??[]),{id:crypto.randomUUID(),role:"assistant",...response,dialogue:{intent:request.intent??'chat',replyTo:request.messageId,successful:!!request.messageId,receipt:response.roundReceipt}}]}));
     } catch (error) {
       if(!alive.current)return;
 
@@ -242,6 +245,22 @@ export default function Workspace({task,initialProject,saveStatus,onSaveRetry,on
 
     setConversations(prev => ({...prev,[active]:[...(prev[active]??[]),{id:messageId,role:"student",text:studentText,dialogue:{intent:claim?'evaluate-claim':'chat'}}]}));
     await deliver(request);
+  }
+  const windTrials=isWindTrialTask(task)?readWindTrials(records):undefined;
+  function saveWindTrials(log:WindTrials) {
+    if(finished||pendingRef.current.size||research.busy)return;
+    const saved=JSON.stringify(log);
+    if(saved===records.test?.[WIND_TRIAL_RECORD])return;
+    const evidence={...records,test:{...records.test,[WIND_TRIAL_RECORD]:saved}};
+    setRecords(evidence);
+    recordArtifact(WIND_TRIAL_RECORD,[
+      `Version 1: ${log.baseline.join(', ')} m`, `Conditions: ${log.conditions}`,
+      `Change: ${log.change}`, `Reason: ${log.reason}`,
+      `Version 2: ${log.revision.join(', ')} m`, `Same conditions: ${log.sameConditions}`,
+    ].join('\n'));
+    // Request feedback without manufacturing a student utterance or dialogue receipt.
+    if(coachEnabled)void deliver({...adaptiveRequest, artifacts:evidence,
+      message:locale==='zh-CN'?WIND_REVIEW.zh:WIND_REVIEW.en, intent:'chat'});
   }
   function retry() {
     const failed = chatErrors[active];
@@ -296,6 +315,11 @@ export default function Workspace({task,initialProject,saveStatus,onSaveRetry,on
           <p className="save-status" role="status">{t(saveStatus==='saved'?'Saved':saveStatus==='saving'?'Saving…':'Save failed')}{saveStatus==='failed'&&<button onClick={()=>{if(completionRetry.current)void persistFinal(completionRetry.current);else onSaveRetry();}}>{t('Retry saving')}</button>}</p>
           {coachEnabled&&researchVisible&&<div className="coach-mode"><label>{t("Coach mode")}<select aria-label={t("Coach mode")} value={mode} onChange={e=>{research.event('CONFIG_CHANGED',{systemAction:'MODE_'+e.target.value.toUpperCase()});setMode(e.target.value as 'auto'|'deepseek'|'demo');setResponseMode(undefined)}}><option value="auto">{t("Auto · AI when available")}</option><option value="deepseek">{t("DeepSeek · real AI only")}</option><option value="demo">{t("Demo · local practice")}</option></select></label><span>{responseMode==='demo'?t("Demo response · local guidance"):responseMode==='ai'?t("DeepSeek · real AI response"):mode==='deepseek'?t("DeepSeek only · errors allow retry."):t("Practice with Demo when AI is unavailable.")}</span></div>}
 
+          {isWindTrialTask(task)&&(active==='test'||active==='improve'||active==='reflect')&&(
+            <WindTrialLab log={windTrials??emptyWindTrials} stage={active} zh={locale==='zh-CN'}
+              disabled={finished||(completed.includes(active)&&!(active==='test'&&(windTrials?.baseline.length??0)<2))||pending.length>0||research.busy||completionSaving}
+              coachEnabled={coachEnabled} onSave={saveWindTrials}/>
+          )}
           <AIChat
             researchVisible={researchVisible}
             recommendation={!finished&&adaptive.showRecommendation?<SupportRecommendation decision={{...adaptive.decision,state:{...adaptive.decision.state,language:locale==='zh-CN'?'zh':'en'}}} onChoice={chooseSupport} disabled={(pending.length>0||research.busy)}/>:undefined}

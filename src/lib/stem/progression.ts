@@ -1,5 +1,6 @@
 import type {ChatRequest,DialogueMessage,LearningArtifacts,Message,StageCriterion,StageId,STEMTask} from '@/types';
 import {meaningfulEvidence,unsafeAction} from './evidence';
+import {WIND_REVIEW,isWindTrialStage,isWindTrialTask} from './windTrials';
 import {taskRubric} from './rubrics';
 export type EvidenceMessage=Pick<Message,'role'|'text'> & Partial<Pick<Message,'id'|'dialogue'>>;
 const synthetic=/^Regarding this unverified claim:|^(?:请调整帮助|请按我选择的支持等级|Please adjust the guidance|Please continue at my chosen support level)/i;
@@ -91,6 +92,8 @@ export function rubricEvidence(task:STEMTask,stage:StageId,records:LearningArtif
 }
 export function progressionMessages(r:ChatRequest,includeLatest=true):DialogueMessage[]{
  const history:DialogueMessage[]=(r.progressionHistory??r.history.map((m,index)=>({...m,id:`legacy-${index}`}))).map(m=>({...m}));
- if(includeLatest&&(!r.intent||r.intent==='chat')){const id=r.messageId??'current-learner-turn';if(!history.some(m=>m.id===id&&m.role==='student'))history.push({id,role:'student',text:r.message,dialogue:{intent:'chat'}});history.push({id:`successful-${id}`,role:'assistant',text:'Coaching completed',dialogue:{intent:'chat',replyTo:id,successful:true}});}
+ const logReview=!r.messageId&&isWindTrialStage(r.stage)&&isWindTrialTask(r.task)
+   &&(r.message===WIND_REVIEW.en||r.message===WIND_REVIEW.zh);
+ if(includeLatest&&!logReview&&(!r.intent||r.intent==='chat')){const id=r.messageId??'current-learner-turn';if(!history.some(m=>m.id===id&&m.role==='student'))history.push({id,role:'student',text:r.message,dialogue:{intent:'chat'}});history.push({id:`successful-${id}`,role:'assistant',text:'Coaching completed',dialogue:{intent:'chat',replyTo:id,successful:true}});}
  return history;
 }
