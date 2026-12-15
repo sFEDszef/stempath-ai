@@ -1,6 +1,7 @@
 'use client';
 import {useI18n} from '@/lib/i18n';
 import type {ResearchSession} from '@/lib/research/session';
+import {WIND_TRIAL_RECORD} from '@/lib/stem/windTrials';
 import {stageIds} from '@/lib/stem/stages';
 
 export interface ParticipantReview {code: string; text: string; sessions: ResearchSession[];}
@@ -43,6 +44,11 @@ export function ResearchDataViewer({review, onClose}: {review: ParticipantReview
           : <><p>{zh ? '以下仅显示按该次任务采集设置保存的文字，未采集的内容不会补录。' : 'Only text saved under this session’s capture policy is shown; missing text is not reconstructed.'}</p>
             <ol className="research-transcript">{session.events.filter(e => ['MESSAGE_SENT', 'AI_RESPONSE'].includes(e.eventType) && e.messageText !== undefined).map(event => <li key={event.eventId}><strong>{event.eventType === 'MESSAGE_SENT' ? (zh ? '学生' : 'Student') : (zh ? '学习伙伴' : 'Coach')} · {stageName(event.stage)} · {zh ? '等级' : 'Level'} {event.supportLevel}</strong><p>{event.messageText}</p></li>)}</ol></>}
       </details>
+      {session.config.storeMessageText && session.artifactRevisions.some(record => record.artifactType === WIND_TRIAL_RECORD && record.text) &&
+        <details><summary>{zh ? '查看风力小车试跑记录' : 'Review wind car trial records'}</summary>
+          <ol className="research-transcript">{session.artifactRevisions.filter(record => record.artifactType === WIND_TRIAL_RECORD && record.text).map(record =>
+            <li key={`${record.taskId}-${record.stage}-${record.version}`}><strong>{stageName(record.stage)} · {zh ? '记录版本' : 'Record version'} {record.version}</strong><p>{record.text}</p></li>)}</ol>
+        </details>}
     </section>)}
   </section>;
 }

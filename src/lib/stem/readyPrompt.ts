@@ -1,9 +1,11 @@
 import type {StageId} from '@/types';
 import type {StageReadinessAssessment} from './readiness';
+import {isWindTrialStage,WIND_TRIAL_CRITERION} from './windTrials';
 /** READY stays actionable until completion, including restored and previously dismissed projects. */
 export function shouldPromptReady(stage:StageId,active:StageId,completed:StageId[],_previous:StageReadinessAssessment|undefined,next:StageReadinessAssessment){
  void _previous;
- return stage===active&&!completed.includes(stage)&&next.policyVersion==='task-rubric-v1'&&next.ready&&(next.meaningfulRounds??0)>=(next.requiredRounds??5)&&(next.requiredRounds??0)>=5&&next.missingCriteria?.length===0&&next.satisfiedCriteria?.length===next.criteriaRequiredCount;
+ const structuredTrial=isWindTrialStage(stage)&&next.source==='LOCAL_RECORD'&&next.criterion===WIND_TRIAL_CRITERION&&next.requiredRounds===0;
+ return stage===active&&!completed.includes(stage)&&next.policyVersion==='task-rubric-v1'&&next.ready&&(next.meaningfulRounds??0)>=(next.requiredRounds??5)&&(structuredTrial||(next.requiredRounds??0)>=5)&&next.missingCriteria?.length===0&&next.satisfiedCriteria?.length===next.criteriaRequiredCount;
 }
 export function readyPromptCopy(final:boolean,zh:boolean){
  return {

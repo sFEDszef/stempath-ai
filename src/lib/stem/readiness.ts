@@ -2,6 +2,7 @@ import type {ChatRequest,LearningArtifacts,StageId,STEMTask} from '@/types';
 import {rubricEvidence,progressionMessages,type EvidenceMessage} from './progression';
 import {taskRubric,rubricStages} from './rubrics';
 import {unsafeAction,unresolvedDifficulty} from './evidence';
+import {isWindTrialStage,isWindTrialTask,readWindTrials,windTrialCriteria,WIND_TRIAL_CRITERION} from './windTrials';
 export {meaningfulEvidence,evidenceForStage,unsafeAction} from './evidence';
 export const READINESS_POLICY_VERSION='task-rubric-v1' as const;
 // Compatibility keys for archived gentle-v1 exports only; never progression gates.
@@ -15,6 +16,17 @@ export function assessLocalReadiness(task:STEMTask,stage:StageId,records:Learnin
  const satisfied=e.criteria.filter(c=>e.satisfied.includes(c.id)||accepted.includes(c.id)).map(c=>c.id),missing=e.criteria.filter(c=>!satisfied.includes(c.id)).map(c=>c.id);
  const blocked=[...e.rounds.map(t=>t.text),...Object.values(records[stage]??{})].some(t=>unsafeAction(task,t));
  const latest=messages.filter(m=>m.role==='student').at(-1)?.text??'';
+ const trials=isWindTrialTask(task)&&isWindTrialStage(stage)?readWindTrials(records):undefined;
+ if(trials&&isWindTrialStage(stage)){
+  const checks=Object.entries(windTrialCriteria(trials,stage));
+  const missingCriteria=checks.filter(([,met])=>!met).map(([id])=>id);
+  const safeTrial=[trials.conditions,trials.change,trials.reason].every(value=>!unsafeAction(task,value));
+  const ready=safeTrial&&!blocked&&!unresolvedDifficulty(latest)&&missingCriteria.length===0;
+  return {ready,source:'LOCAL_RECORD',policyVersion:READINESS_POLICY_VERSION,taskRevision:task.taskRevision??1,
+   meaningfulRounds:e.rounds.length,requiredRounds:0,satisfiedCriteria:checks.filter(([,met])=>met).map(([id])=>id),
+   missingCriteria,criteriaRequiredCount:checks.length,...(ready?{criterion:WIND_TRIAL_CRITERION}:{missing:missingCriteria[0]}),
+   ...(semantic?.promptSeen?{promptSeen:true}:{})};
+ }
  const ready=!blocked&&!unresolvedDifficulty(latest)&&e.rounds.length>=rubric.minimumMeaningfulTurnsPerStage&&missing.length===0;
  return {ready,source,policyVersion:READINESS_POLICY_VERSION,taskRevision:task.taskRevision??1,meaningfulRounds:e.rounds.length,requiredRounds:rubric.minimumMeaningfulTurnsPerStage,satisfiedCriteria:satisfied,missingCriteria:missing,criteriaRequiredCount:e.criteria.length,...(ready?{criterion:'TASK_STAGE_RUBRIC'}:{missing:missing[0]??'MEANINGFUL_ROUNDS'}),...(semantic?.promptSeen?{promptSeen:true}:{}),...(semantic?.attestation?{attestation:semantic.attestation}:{})};
 }
@@ -23,12 +35,13 @@ export function assessLocalReadiness(task:STEMTask,stage:StageId,records:Learnin
 export function requestReadiness(r:ChatRequest,source:StageReadinessAssessment['source']='DEMO'){
  return assessLocalReadiness(r.task,r.stage,r.artifacts,progressionMessages(r),source,r.priorReadiness);
 }
-export function parseReadiness(value:unknown,_stage:StageId,source:StageReadinessAssessment['source']):StageReadinessAssessment|undefined{
+export function parseReadiness(value:unknown,stage:StageId,source:StageReadinessAssessment['source']):StageReadinessAssessment|undefined{
  if(!value||typeof value!=='object')return;const v=value as StageReadinessAssessment;
- if(v.policyVersion!==READINESS_POLICY_VERSION||typeof v.ready!=='boolean'||!Number.isSafeInteger(v.meaningfulRounds)||v.meaningfulRounds!<0||!Number.isSafeInteger(v.requiredRounds)||v.requiredRounds!<5||v.requiredRounds!>20||!Number.isSafeInteger(v.taskRevision)||v.taskRevision!<1||!Number.isSafeInteger(v.criteriaRequiredCount)||v.criteriaRequiredCount!<1)return;
+ const structured=v.requiredRounds===0&&isWindTrialStage(stage)&&(!v.ready||v.criterion===WIND_TRIAL_CRITERION);
+ if(v.policyVersion!==READINESS_POLICY_VERSION||typeof v.ready!=='boolean'||!Number.isSafeInteger(v.meaningfulRounds)||v.meaningfulRounds!<0||!Number.isSafeInteger(v.requiredRounds)||(!structured&&v.requiredRounds!<5)||v.requiredRounds!>20||!Number.isSafeInteger(v.taskRevision)||v.taskRevision!<1||!Number.isSafeInteger(v.criteriaRequiredCount)||v.criteriaRequiredCount!<1)return;
  if(!Array.isArray(v.satisfiedCriteria)||!Array.isArray(v.missingCriteria)||[...v.satisfiedCriteria,...v.missingCriteria].some(x=>typeof x!=='string'||! /^[A-Z][A-Z0-9_]{1,79}$/.test(x))||v.satisfiedCriteria.length+v.missingCriteria.length>8)return;
  if(v.ready&&(v.meaningfulRounds!<v.requiredRounds!||v.missingCriteria.length||v.satisfiedCriteria.length!==v.criteriaRequiredCount))return;
- return {ready:v.ready,source,policyVersion:READINESS_POLICY_VERSION,taskRevision:v.taskRevision,meaningfulRounds:v.meaningfulRounds,requiredRounds:v.requiredRounds,satisfiedCriteria:[...new Set(v.satisfiedCriteria)],missingCriteria:[...new Set(v.missingCriteria)],criteriaRequiredCount:v.criteriaRequiredCount,...(v.ready?{criterion:'TASK_STAGE_RUBRIC'}:{missing:v.missingCriteria[0]??'MEANINGFUL_ROUNDS'}),...(v.promptSeen===true?{promptSeen:true}:{}),...(typeof v.attestation==='string'&&v.attestation.length===64?{attestation:v.attestation}:{})};
+ return {ready:v.ready,source,policyVersion:READINESS_POLICY_VERSION,taskRevision:v.taskRevision,meaningfulRounds:v.meaningfulRounds,requiredRounds:v.requiredRounds,satisfiedCriteria:[...new Set(v.satisfiedCriteria)],missingCriteria:[...new Set(v.missingCriteria)],criteriaRequiredCount:v.criteriaRequiredCount,...(v.ready?{criterion:structured?WIND_TRIAL_CRITERION:'TASK_STAGE_RUBRIC'}:{missing:v.missingCriteria[0]??'MEANINGFUL_ROUNDS'}),...(v.promptSeen===true?{promptSeen:true}:{}),...(typeof v.attestation==='string'&&v.attestation.length===64?{attestation:v.attestation}:{})};
 }
 export function semanticReadiness(value:unknown,r:ChatRequest){
  const v=value&&typeof value==='object'?value as {satisfiedCriteria?:unknown}:{};

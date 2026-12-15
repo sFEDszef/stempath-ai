@@ -37,7 +37,7 @@ export interface ResearchSession {
 export const stamp=(ms:number)=>new Date(ms).toISOString();
 const uuid=()=>crypto.randomUUID();
 // Stable pseudonymous identifier, not encryption; custom IDs are omitted from exports.
-function definitionId(id:string){let a=2166136261,b=5381;for(const c of id){a=Math.imul(a^c.charCodeAt(0),16777619);b=Math.imul(b,33)^c.charCodeAt(0);}return `task-${(a>>>0).toString(16)}${(b>>>0).toString(16)}`;}
+export function definitionId(id:string){let a=2166136261,b=5381;for(const c of id){a=Math.imul(a^c.charCodeAt(0),16777619);b=Math.imul(b,33)^c.charCodeAt(0);}return `task-${(a>>>0).toString(16)}${(b>>>0).toString(16)}`;}
 function metadata(task:STEMTask,config:ResearchConfig,now:number):TaskRun {
  // Random run ID rather than potentially identifying custom task IDs/titles.
  const runId=uuid();return {...taskTrace(task),targetGradeBand:targetGradeBand(task),taskDefinitionId:definitionId(task.id),taskId:runId,taskRunId:runId,definitionId:definitionId(task.id),catalogTaskId:demoTasks.find(t=>t.id===task.id&&t.title===task.title&&t.description===task.description)?.id,type:task.type,startedAt:stamp(now),completedStages:[],...(config.storeMessageText?{title:task.title,description:task.description}:{})};

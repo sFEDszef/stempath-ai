@@ -1,9 +1,10 @@
 import {READINESS_POLICY_VERSION,readinessCriteria} from '@/lib/stem/readiness';
 import {supportPolicyVersion,PROMPT_VERSION} from '@/lib/stem/supportLevels';
 import {conditions,parseResearchConfig} from './config';
+import {isWindTrialStage,WIND_TRIAL_CRITERION} from '@/lib/stem/windTrials';
 import {stageIds} from '@/lib/stem/stages';
 import {measures,participantPattern} from './traceability';
-import type {ResearchSession} from './session';
+import {definitionId, type ResearchSession} from './session';
 export interface IntegrityReport {status:'PASS'|'PASS WITH WARNINGS'|'FAIL';errors:string[];warnings:string[];checks:string[]}
 const date=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&Date.parse(v)>=0;
 const nonnegative=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
@@ -44,9 +45,14 @@ export function validateSession(value:unknown):IntegrityReport {
   require(Array.isArray(s.events)&&s.events.length<=5000,'Invalid event collection');
   let previous=Date.parse(s.startedAt);const ids=new Set<string>(),claims=new Map<string,string>();
   for(const e of s.events){require(e.sessionId===s.sessionId&&runs.has(e.taskId)&&!ids.has(e.eventId)&&typeof e.eventId==='string','Cross-session/task or duplicate event');ids.add(e.eventId);require(date(e.timestamp)&&Date.parse(e.timestamp)>=previous,'Events not ordered');previous=Date.parse(e.timestamp);require(e.condition===s.condition&&stageIds.includes(e.stage)&&[1,2,3].includes(e.supportLevel),'Invalid event policy');
-   if(e.eventType==='STAGE_READY'&&s.readinessPolicyVersion===READINESS_POLICY_VERSION)require(e.readinessPolicyVersion===READINESS_POLICY_VERSION&&Number.isSafeInteger(e.meaningfulRounds)&&Number.isSafeInteger(e.requiredRounds)&&(e.requiredRounds??0)>=5&&(e.meaningfulRounds??0)>=(e.requiredRounds??5)&&e.criteriaSatisfiedCount===e.criteriaRequiredCount&&Number.isSafeInteger(e.criteriaRequiredCount)&&(e.criteriaRequiredCount??0)>0&&Number.isSafeInteger(e.taskRevision),'Invalid task rubric readiness metadata');
+   if(e.eventType==='STAGE_READY'&&s.readinessPolicyVersion===READINESS_POLICY_VERSION){
+    const validThreshold=e.reasonCategory===WIND_TRIAL_CRITERION
+      ? runs.get(e.taskId)?.taskDefinitionId===definitionId('wind-car')&&isWindTrialStage(e.stage)&&e.requiredRounds===0&&e.readinessSource==='LOCAL_RECORD'&&e.criteriaRequiredCount===(e.stage==='test'?2:5)
+      : (e.requiredRounds??0)>=5;
+    require(e.readinessPolicyVersion===READINESS_POLICY_VERSION&&Number.isSafeInteger(e.meaningfulRounds)&&Number.isSafeInteger(e.requiredRounds)&&validThreshold&&(e.meaningfulRounds??0)>=(e.requiredRounds??5)&&e.criteriaSatisfiedCount===e.criteriaRequiredCount&&Number.isSafeInteger(e.criteriaRequiredCount)&&(e.criteriaRequiredCount??0)>0&&Number.isSafeInteger(e.taskRevision),'Invalid task rubric readiness metadata');
+   }
    if(e.eventType==='STAGE_READY_DECISION')require(['ADVANCE','STAY'].includes(e.studentAction??'')&&e.messageText===undefined,'Invalid readiness decision');
-   if(e.eventType==='STAGE_READY'&&e.systemAction==='SEMANTIC_MINIMUM_EVIDENCE')require(e.ready===true&&(s.readinessPolicyVersion===READINESS_POLICY_VERSION?e.reasonCategory==='TASK_STAGE_RUBRIC':e.reasonCategory===readinessCriteria[e.stage])&&['AI_SEMANTIC','LOCAL_RECORD','DEMO'].includes(e.readinessSource??''),'Invalid readiness event');
+   if(e.eventType==='STAGE_READY'&&e.systemAction==='SEMANTIC_MINIMUM_EVIDENCE')require(e.ready===true&&(s.readinessPolicyVersion===READINESS_POLICY_VERSION?(e.reasonCategory==='TASK_STAGE_RUBRIC'||e.reasonCategory===WIND_TRIAL_CRITERION):e.reasonCategory===readinessCriteria[e.stage])&&['AI_SEMANTIC','LOCAL_RECORD','DEMO'].includes(e.readinessSource??''),'Invalid readiness event');
    if(e.eventType==='AI_CHALLENGE_STARTED'){require(!!e.challengeId&&!claims.has(e.challengeId),'Invalid challenge start');claims.set(e.challengeId!,e.taskId+e.stage);}
    if(['AI_CHALLENGE_RESPONSE','AI_CHALLENGE_FOLLOW_UP'].includes(e.eventType))require(!!e.challengeId&&claims.get(e.challengeId)===e.taskId+e.stage,'Unlinked challenge event');
    if(e.coach){require(e.coach.readinessPolicyVersion===s.readinessPolicyVersion,'Mixed response readiness policy');require(supportPolicyVersion(e.coach.supportPolicyVersion)===policy,'Mixed response support policy');require(['demo','deepseek'].includes(e.coach.provider)&&typeof e.coach.model==='string'&&e.coach.model.length>0&&['0.6','0.6.2','0.7'].includes(e.coach.STEMPathVersion)&&e.coach.promptVersion===s.promptVersion,'Invalid response metadata');require(e.coach.responseMode===(e.coach.provider==='demo'?'demo':'ai'),'Provider/mode mismatch');const u=e.coach.tokenUsage;if(u)require(Object.values(u).every(nonnegative)&&u.totalTokens===u.inputTokens+u.outputTokens,'Invalid response token usage');}
