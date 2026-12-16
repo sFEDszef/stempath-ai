@@ -28,16 +28,16 @@ export function validateSession(value:unknown):IntegrityReport {
   const initial=s.configSnapshot;
   const policy=supportPolicyVersion(s.supportPolicyVersion);
   require(supportPolicyVersion(initial.supportPolicyVersion)===policy,'Mixed initial support policy');
-  require(['young-learner-v4','young-learner-v5','young-learner-v6',PROMPT_VERSION].includes(s.promptVersion)===(policy==='v2'),'Prompt/support policy mismatch');
+  require(['young-learner-v4','young-learner-v5','young-learner-v6','young-learner-v7',PROMPT_VERSION].includes(s.promptVersion)===(policy==='v2'),'Prompt/support policy mismatch');
   require(s.readinessPolicyVersion===initial.readinessPolicyVersion,'Mixed initial readiness policy');
   require((s.promptVersion==='young-learner-v5')===(s.readinessPolicyVersion==='gentle-v1'),'Archived readiness/prompt mismatch');
-  require((['young-learner-v6',PROMPT_VERSION].includes(s.promptVersion))===(s.readinessPolicyVersion===READINESS_POLICY_VERSION),'Prompt/readiness policy mismatch');
+  require((['young-learner-v6','young-learner-v7',PROMPT_VERSION].includes(s.promptVersion))===(s.readinessPolicyVersion===READINESS_POLICY_VERSION),'Prompt/readiness policy mismatch');
   require(!!initial&&date(initial.timestamp)&&initial.condition===s.condition&&!!initial.provider&&!!initial.model&&initial.promptVersion===s.promptVersion,'Invalid initial configuration');
   require(['en','zh-CN'].includes(initial.interfaceLanguage)&&['en','zh-CN'].includes(initial.taskLanguage),'Invalid initial languages');
   require(['fadingEnabled','escalationEnabled','AIChallengeEnabled','manualSupportChange','messageTextStorage'].every(k=>typeof initial[k as keyof typeof initial]==='boolean'),'Invalid initial policy');
   require(['maxAICallsPerSession','maxTokensPerSession','idleThresholdMs'].every(k=>Number.isSafeInteger(initial[k as keyof typeof initial])&&Number(initial[k as keyof typeof initial])>0),'Invalid initial limits');
   if(initial.provider==='auto'||initial.model==='pending')warnings.push('Initial provider availability was unresolved; use per-response metadata.');
-  require(typeof s.provider==='string'&&s.provider.length>0&&typeof s.model==='string'&&s.model.length>0&&['deepseek-v2','young-learner-v3','young-learner-v4','young-learner-v5','young-learner-v6',PROMPT_VERSION].includes(s.promptVersion),'Missing provider metadata');
+  require(typeof s.provider==='string'&&s.provider.length>0&&typeof s.model==='string'&&s.model.length>0&&['deepseek-v2','young-learner-v3','young-learner-v4','young-learner-v5','young-learner-v6','young-learner-v7',PROMPT_VERSION].includes(s.promptVersion),'Missing provider metadata');
   require(Array.isArray(s.tasks)&&s.tasks.length>0&&s.tasks.length<=200,'Missing/oversized task runs');
   const runs=new Map(s.tasks.map(t=>[t.taskId,t]));require(runs.size===s.tasks.length&&runs.has(s.taskId),'Duplicate or missing task run');
   for(const t of s.tasks){require(t.taskId===t.taskRunId&&typeof t.taskDefinitionId==='string'&&!!t.taskDefinitionId&&Number.isSafeInteger(t.taskRevision)&&t.taskRevision>0&&typeof t.taskSnapshotHash==='string'&&/^fnv-[a-f0-9]+-[a-f0-9]+$/.test(t.taskSnapshotHash),'Invalid task trace');require(date(t.startedAt)&&t.completedStages.every(v=>stageIds.includes(v)),'Invalid task metadata');}
@@ -48,7 +48,7 @@ export function validateSession(value:unknown):IntegrityReport {
    if(e.eventType==='STAGE_READY'&&s.readinessPolicyVersion===READINESS_POLICY_VERSION){
     const validThreshold=e.reasonCategory===WIND_TRIAL_CRITERION
       ? runs.get(e.taskId)?.taskDefinitionId===definitionId('wind-car')&&isWindTrialStage(e.stage)&&e.requiredRounds===0&&e.readinessSource==='LOCAL_RECORD'&&e.criteriaRequiredCount===(e.stage==='test'?2:5)
-      : (e.requiredRounds??0)>=5;
+      : (e.requiredRounds??0)>=(s.promptVersion===PROMPT_VERSION?2:5)&&(e.requiredRounds??0)<=20;
     require(e.readinessPolicyVersion===READINESS_POLICY_VERSION&&Number.isSafeInteger(e.meaningfulRounds)&&Number.isSafeInteger(e.requiredRounds)&&validThreshold&&(e.meaningfulRounds??0)>=(e.requiredRounds??5)&&e.criteriaSatisfiedCount===e.criteriaRequiredCount&&Number.isSafeInteger(e.criteriaRequiredCount)&&(e.criteriaRequiredCount??0)>0&&Number.isSafeInteger(e.taskRevision),'Invalid task rubric readiness metadata');
    }
    if(e.eventType==='STAGE_READY_DECISION')require(['ADVANCE','STAY'].includes(e.studentAction??'')&&e.messageText===undefined,'Invalid readiness decision');

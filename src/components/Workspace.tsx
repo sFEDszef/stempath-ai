@@ -21,6 +21,7 @@ import {StageCheckpoint} from "./StageCheckpoint";
 import {conversationHistory} from "@/lib/stem/conversationProgress";
 import {youngReply,youngQuestion} from "@/lib/stem/youngLearner";
 import {targetGradeBand} from "@/lib/stem/gradeBands";
+import {unresolvedDifficulty} from '@/lib/stem/evidence';
 import {unsafeAction,assessLocalReadiness,parseReadiness,missingCue,type StageReadinessAssessment} from '@/lib/stem/readiness';
 import {accessibleStage,nextStage,childStageNames} from "@/lib/stem/stageCheckpoints";
 import type {Project,ProjectProgress} from "@/lib/projects/storage";
@@ -136,7 +137,14 @@ export default function Workspace({task,initialProject,saveStatus,onSaveRetry,on
     if(finished||completionSaving||pendingRef.current.size||research.busy)return false;
     if(safetyBlocked&&!completed.includes(active)){setCompletionWarning([locale==='zh-CN'?'先停下这个不安全的动作，请和老师确认安全的做法。':'Pause the unsafe action and check a safe approach with your teacher.']);return false;}
     const missing=!canContinue;
-    if(!completed.includes(active)&&missing&&!(force&&researchVisible)){setCompletionWarning([locale==='zh-CN'?missingCue[active][0]:missingCue[active][1]]);return false;}
+    if(!completed.includes(active)&&missing&&!(force&&researchVisible)){const verdict=readiness[active];
+      const zh=locale==='zh-CN';
+      const hint=unresolvedDifficulty(messages.filter(m=>m.role==='student').at(-1)?.text??'')
+        ? (zh?'先别急着过关。告诉学习伙伴，是哪个词或哪一步让你糊涂了？':'Which word or step still feels confusing?')
+        : verdict?.missingCriteria?.length===0
+        ? (zh?'你已经说清了要点。看看学习伙伴刚才的问题，用自己的话再说说你的想法。':'You covered the key ideas. Answer the coach’s last question in your own words.')
+        : missingCue[active][zh?0:1];
+      setCompletionWarning([hint]);return false;}
     if(force&&researchVisible&&missing)research.event('STAGE_OVERRIDE',{systemAction:'TEACHER_FORCE_CONTINUE'});
     if(!completed.includes(active)){setCompleted(prev=>[...prev,active]);research.complete(active,true);}
     setCompletionWarning([]);const next=nextStage(active);

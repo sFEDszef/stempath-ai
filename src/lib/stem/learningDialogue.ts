@@ -35,6 +35,8 @@ export function learningDialogueInstruction(r:ChatRequest){
 
 export function confusionRepair(r:ChatRequest,zh:boolean){
  if(!unresolvedDifficulty(r.message))return;
+ if(coachingObjects(r).object[0]==='风力小车'&&/风.*(?:推|吹)|帆.*(?:动|风)|wind.*push/i.test(r.message))
+  return zh?'想想吹一张竖起来的纸，纸会往后弯。小车的帆也能接住风。风从你这边吹过去，帆会往哪边弯？':'Picture blowing on a sheet of paper held upright. The car’s sail catches air too. Which way would the sail bend if you blew toward it?';
  const a=requestReadiness(r);
  if(a.missingCriteria?.length)return;
  const o=coachingObjects(r),object=o.object[zh?0:1],measure=o.measure[zh?0:1];

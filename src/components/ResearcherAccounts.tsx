@@ -4,7 +4,10 @@ import {useI18n} from '@/lib/i18n';
 import {ResearchDataViewer,type ParticipantReview} from './ResearchDataViewer';
 import {readResearchBundle} from '@/lib/research/review';
 import {platformFetch} from '@/lib/persistence/client';
-import {demoTasks} from '@/data/tasks';
+import {demoTasks as originals} from '@/data/tasks';
+// Issue new assignments under a distinct revision; never mutate stored study snapshots.
+const demoTasks=originals.map(task=>({...task,taskRevision:(task.taskRevision??1)+1,
+ progressionCriteria:{...task.progressionCriteria!,minimumMeaningfulTurnsPerStage:2}}));
 import {loadTask} from '@/lib/stem/tasks';
 import {conditionConfig,conditions} from '@/lib/research/config';
 import type {Account} from '@/lib/server/accounts';

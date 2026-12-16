@@ -45,7 +45,8 @@ export function youngReply(request:ChatRequest,zh:boolean){
   const trialLog=readWindTrials(request.artifacts);
   if(trialLog?.revision.length&&![trialLog.change,trialLog.reason,trialLog.conditions].some(value=>unsafeAction(request.task,value)))return trialCoachReply(trialLog,'reflect',zh,false);
  }
- if(progress.ready&&!request.continueExploring){return support+(zh?'这一步已经够用了！你已经结合任务标准完成了基本探索。请在提示中选择进入下一阶段，或继续在本阶段想一想。':'You have enough for this step! Your exploration meets the task criteria. Choose the next step in the prompt, or keep thinking in this stage.')+(request.stage==='reflect'?(zh?' 也可以点击完成项目保存探究。':' You can finish the project to save your journey.'):'');}
+ if(progress.ready&&!request.continueExploring&&request.stage==='reflect')return support+(zh?'这一步已经够用了！你已经把自己的发现和经历连起来了。点击完成项目，保存这次探究。':'You connected your discovery to your experience. Choose Finish Project to save your work.');
+ if(progress.ready&&!request.continueExploring){return support+(zh?'这一步已经够用了！你已经结合任务标准完成了基本探索。请在提示中选择进入下一阶段，或继续在本阶段想一想。':'You have enough for this step! Your exploration meets the task criteria. Choose the next step in the prompt, or keep thinking in this stage.');}
  if((request.stage==='build'||request.stage==='test')&&progress.notDone)return support+(zh?`先亲手试${object}，做完回来告诉我你实际看到或测到了什么。`:`Try ${object} yourself, then come back and share what you actually saw or measured.`);
  const missing=progress.assessment.missingCriteria??[];
  const missingPhysical=missing.some(id=>request.task.progressionCriteria?.[request.stage].some(c=>c.id===id&&['ACTUAL_BUILD_ACTION','ACTUAL_TRIAL_1'].includes(c.kind)));
@@ -66,7 +67,7 @@ export function youngReply(request:ChatRequest,zh:boolean){
  const hint=fact?(zh?`题目写着：“${fact}”。 ${baseHint}`:`The task says: “${fact}”. ${baseHint}`):baseHint;
  const ack=progress.confused?(zh?`换个简单说法，我们先看看${object}。`:`Let’s put it simply and look at ${object}.`):concreteAcknowledgement(request,zh);
  const hasHistory=request.history.some(m=>m.role==='assistant');
- if(hasHistory)return `${support}${ack} ${request.level===1?hint+' ':''}${question}`.trim();
+ if(hasHistory)return `${support}${ack} ${request.level===1&&!request.history.some(m=>m.role==='assistant'&&m.text.includes(hint))?hint+' ':''}${question}`.trim();
  if(request.level===1)return `${support}${ack} ${hint} ${question}`.trim();
  if(request.level===2)return `${support}${ack} ${hint}\n\n${zh?`可以先填一小句：“关于${object}，我想 ___”。`:`Try a partial sentence: “About ${object}, I think ___”.`} ${question}`.trim();
  return `${support}${ack} ${hint}\n\n${zh?'我们分三小步来：':'Let’s take three small steps:'}\n${concreteSteps(request,zh).map((s,i)=>`${i+1}. ${s}`).join('\n')}\n\n${zh?`现在只回答${object}的第一个小问题，其他的稍后再说。`:`Answer only the first small question about ${object}; we will discuss the rest later.`} ${question}`.trim();
