@@ -22,7 +22,7 @@ export function parseRubric(value:unknown,fallback:ProgressionCriteria):Progress
  if(value===undefined)return structuredClone(fallback);
  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid progression criteria');
  const v=value as Record<string,unknown>;const min=v.minimumMeaningfulTurnsPerStage??5,profile=v.profile??fallback.profile;
- if(!Number.isSafeInteger(min)||(min as number)<5||(min as number)>20||!profiles.includes(profile as typeof profiles[number]))throw Error('Use 5–20 meaningful rounds per stage.');
+ if(!Number.isSafeInteger(min)||(min as number)<2||(min as number)>20||!profiles.includes(profile as typeof profiles[number]))throw Error('Use 2–20 meaningful rounds per stage.');
  const result={minimumMeaningfulTurnsPerStage:min,profile} as ProgressionCriteria;
  for(const stage of rubricStages){const list=v[stage]??fallback[stage];if(!Array.isArray(list)||list.length<1||list.length>8)throw Error('Use 1–8 criteria per stage.');const ids=new Set<string>();result[stage]=list.map(item=>{if(!item||typeof item!=='object')throw Error('Invalid criterion');const c=item as StageCriterion;if(typeof c.id!=='string'||! /^[A-Z][A-Z0-9_]{1,79}$/.test(c.id)||ids.has(c.id)||!criterionKinds.includes(c.kind)||typeof c.label!=='string'||!c.label.trim()||c.label.length>300)throw Error('Invalid criterion');ids.add(c.id);return {id:c.id,kind:c.kind,label:c.label.trim()};});}
  return result;

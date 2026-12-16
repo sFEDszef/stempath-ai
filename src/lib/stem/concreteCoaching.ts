@@ -73,8 +73,12 @@ export function concreteDeepening(request:ChatRequest,zh:boolean):string[] {
  const o=coachingObjects(request),i=zh?0:1,object=o.object[i],measure=o.measure[i];
  const focus:Record<StageId,Words>={understand:[`题目对${object}的要求`,`the task’s requirement for ${object}`],imagine:[`你选的${object}想法`,`your chosen idea for ${object}`],plan:[`记录${measure}的计划`,`your plan for recording ${measure}`],build:[`你亲手做${object}的动作`,`your actual work on ${object}`],test:[`你记下的${measure}`,`your recorded ${measure}`],improve:[`你准备怎样改${object}`,`your planned change to ${object}`],reflect:[`你对${object}的新发现`,`your discovery about ${object}`]};
  const f=focus[request.stage][i];
+ if(taskRubric(request.task).profile==='wind-car'&&request.stage==='plan'){
+  return zh?['如果风扇第二次离小车近了，跑出的距离还能公平地比吗？','如果小车跑偏了，你会从起点量到哪里？','怎样让同学一眼看出哪次距离对应哪辆小车？','如果小车跑两次的距离差很多，你会先检查哪里？','小车还在滑动时，能记下最后的距离吗？']:
+   ['Would the distances be fair to compare if the fan moved closer to the car?','If the car veers sideways, where would you measure to?','How could a friend tell which distance belongs to which car?','What would you check if the car travels very different distances?','Can you record the final distance while the car is still rolling?'];
+ }
  if(taskRubric(request.task).profile==='wind-car'&&request.stage==='understand')return zh?['如果小车还没跑到题目要求的距离，算完成任务吗？','为什么做小车时要记住题目要求的行驶距离？','你会怎样用距离记录检查小车有没有完成任务？','你会怎样向同学解释小车要靠什么力量前进？','关于题目对小车的要求，你还有哪里不清楚？']:['If the car stops before the distance required in the task, has it completed the task?','Why should you remember the required travel distance when making the car?','How would you use a distance record to check whether the car completed the task?','How would you explain to a classmate what pushes the car forwards?','What is still unclear about the task’s requirements for the car?'];
- return zh?[`你会怎样向同学解释${f}？`,`为什么${f}对这个项目重要？`,`你会用哪条${object}记录检查刚才说的话？`,`关于${f}，你还有哪个地方拿不准？`,`你最想再检查${object}的什么？`]:[`How would you explain ${f} to a classmate?`,`Why does ${f} matter for this project?`,`Which record about ${object} would you use to check what you said?`,`What are you still unsure about in ${f}?`,`What would you most like to check again about ${object}?`];
+ return zh?[`你会怎样向同学解释${f}？`,`为什么${f}对这个项目重要？`,`看一看${object}的记录，哪次${measure}和你猜的不一样？`,`关于${f}，你还有哪个地方拿不准？`,`你最想再检查${object}的什么？`]:[`How would you explain ${f} to a classmate?`,`Why does ${f} matter for this project?`,`Which record about ${object} would you use to check what you said?`,`What are you still unsure about in ${f}?`,`What would you most like to check again about ${object}?`];
 }
 /** Check language anchoring only; this does not assess readiness or scientific truth. */
 export function concreteLanguageValid(text:string,request:ChatRequest):boolean {
@@ -91,6 +95,7 @@ export function concreteLanguageValid(text:string,request:ChatRequest):boolean {
  if(!pattern)return true;
  const question=text.match(/[^。.!！\n]*[?？]/g)?.at(-1);
  if(!question)return pattern.test(text);
+ if(/有什么地方可以比较|哪条.{0,12}记录检查刚才说的话|你怎么看[？?]|what do you think\?$/i.test(question))return false;
  if(pattern.test(question))return true;
  if(/这一点|另一个可能|怎样判断|this point|another possibility|how.*judge/i.test(question))return false;
  const before=text.slice(0,text.lastIndexOf(question)).split(/[。.!！\n]/).filter(s=>s.trim()).at(-1)??'';

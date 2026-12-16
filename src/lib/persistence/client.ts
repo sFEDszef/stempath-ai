@@ -6,7 +6,30 @@ import type {ResearchConfig} from '@/lib/research/config';
 import {canonical} from '@/lib/research/traceability';
 export interface RemoteProject extends Project {serverVersion:number;updatedAt:string;researchConfig:ResearchConfig;}
 export class PersistenceError extends Error {constructor(public status:number,message:string){super(message);}}
-export async function platformFetch<T>(path:string,method='GET',body?:unknown):Promise<T>{const r=await fetch('/api/platform/'+path,{method,credentials:'same-origin',cache:'no-store',headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)});const data=await r.json();if(!r.ok)throw new PersistenceError(r.status,data.error??'Please try again');return data;}
+export async function platformFetch<T>(path:string,method='GET',body?:unknown):Promise<T>{
+ // Only replay reads. A lost write response may still mean the server committed it.
+ const attempts=method==='GET'?2:1;
+ for(let i=0;i<attempts;i++){
+  try{
+   const r=await fetch('/api/platform/'+path,{method,credentials:'same-origin',cache:'no-store',
+    headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined,
+    signal:AbortSignal.timeout(15000)});
+   if(!r.ok){
+    const error=await r.json().catch(()=>null);
+    throw new PersistenceError(r.status,error?.error??'服务暂时不可用，请重试。 / Please try again.');
+   }
+   return await r.json();
+  }catch(error){
+   const transient=error instanceof PersistenceError?[502,503,504].includes(error.status):
+    error instanceof TypeError||(error instanceof Error&&error.name==='TimeoutError');
+   if(!transient)throw error;
+   if(i+1===attempts)break;
+   await new Promise(resolve=>setTimeout(resolve,450));
+  }
+ }
+ throw new PersistenceError(0,method==='GET'?'连接中断，请检查网络后重试。 / Check your connection and retry.':
+  '未收到确认，请先核对是否保存成功。 / Check whether the change was saved before retrying.');
+}
 /** Server versions are held in memory only. Never replay anonymous local projects into an account. */
 export class RemoteProjectStore {
  private versions=new Map<string,number>();private saved=new Map<string,string>();private queue:Promise<unknown>=Promise.resolve();private researchVersions=new Map<string,number>();

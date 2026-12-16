@@ -23,6 +23,6 @@ export function evidenceForStage(task:STEMTask,stage:StageId,text:string,record=
 /** Pause a current difficulty, not a report that a physical part no longer sticks. */
 export function unresolvedDifficulty(text:string){
  const t=text.trim().replace(/以前[^，。;；]*[，。;；]/g,'');
- if(/现在(?:已经)?(?:懂了|明白了|知道了)|现在会了|now I understand|I understand now/i.test(t))return false;
- return /不知道|不懂|没懂|没明白|不理解|什么意思|我(?:还是|仍然|也)?不会|不会(?:做|弄|说|解释)|太难|不确定|\b(?:don['’]?t|do not)\s+(?:really\s+)?(?:know|understand)|no idea|not sure|what does .*mean/i.test(t);
+ if(!/但|可是|不过|but/i.test(t)&&/现在(?:已经)?(?:懂了|明白了|知道了)|现在会了|now I understand|I understand now/i.test(t))return false;
+ return /不知道|不懂|没懂|没明白|不明白|搞不清|看不懂|听不懂|还没弄懂|不理解|still confused|I am confused|I[’']m confused|什么意思|我(?:还是|仍然|也)?不会|不会(?:做|弄|说|解释)|太难|不确定|\b(?:don['’]?t|do not)\s+(?:really\s+)?(?:know|understand)|no idea|not sure|what does .*mean/i.test(t);
 }
