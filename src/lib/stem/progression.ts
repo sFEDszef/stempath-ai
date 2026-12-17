@@ -56,8 +56,8 @@ export function assessCriterion(task:STEMTask,c:StageCriterion,texts:string[],ro
  case 'AT_LEAST_TWO_IDEAS':return factors.filter(re=>re.test(joined)).length>=2||texts.some(t=>/(?:两种|两个|two|another|另一种|也可以)/i.test(t)&&t.split(/也可以|或者|或者是|另一|\bor\b|another|[,，;；]/i).filter(x=>x.trim().length>5).length>=2);
  case 'CHOSEN_DIRECTION':return exists(/先(?:选|试|用|改)|选择|决定|就用|choose|chosen|pick|try.*first|first.*try/i)||rounds.some(t=>/哪.*(?:先|选)|which.*(?:first|choose)/i.test(t.previous)&&meaningfulRound(task,'imagine',t.text,t.previous));
  case 'SIMPLE_REASON':return exists(/因为|所以|为了|原因|because|so that|reason|in order to/i);
- case 'CHANGE_FACTOR':return exists(/改变|换|调|改|比较|变大|变小|加|change|vary|compare|replace|adjust|bigger|smaller/i);
- case 'AT_LEAST_ONE_CONTROLLED_CONDITION':return exists(/每次.*(?:同|一样)|保持.*(?:同|一样|不变)|固定|不改变|same|keep.*constant|fixed|consistent/i);
+ case 'CHANGE_FACTOR':return exists(/(?:车身|帆|轮子)(?:的)?(?:重量|大小)?不同|改变|换|调|改|比较|变大|变小|加|change|vary|compare|replace|adjust|bigger|smaller/i);
+ case 'AT_LEAST_ONE_CONTROLLED_CONDITION':return exists(/(?:帆|轮子|车轮|车身|风扇|风速|风力|起点线?)(?:的)?(?:大小|位置|重量|高度|距离)?(?:都)?(?:不变|一样|相同)(?!吗)|每次.*(?:同|一样)|保持.*(?:同|一样|不变)|固定|不改变|same|keep.*constant|fixed|consistent/i);
  case 'MEASUREMENT':return (outcomes[profile]??/测|观察|记录|measure|observe|record/i).test(joined)&&exists(/测|观察|记录|看|距离|温度|高度|measure|observe|record|distance|temperature|height|load|clarity/i);
  case 'SIMPLE_PROCEDURE':return exists(/先[\s\S]*然后|先[\s\S]*再|first[\s\S]*(?:then|next|after)/i);
  case 'ACTUAL_BUILD_ACTION':return actual.some(t=>/加|装|做|搭|剪|粘|换|调|放|准备好|built|made|set up|prepared|installed|attached|changed|cut|taped|placed|adjusted|tried/i.test(t));

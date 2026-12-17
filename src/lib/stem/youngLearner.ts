@@ -63,6 +63,16 @@ export function youngReply(request:ChatRequest,zh:boolean){
  const check=learningCheck(request,zh);
  if(check)return support+check;
  const question=rubricQuestion(request,zh),baseHint=concreteHint(request,zh);
+ if(request.stage==='plan'&&taskRubric(request.task).profile==='wind-car'&&
+    missing.length===1&&taskRubric(request.task).plan.some(c=>c.kind==='SIMPLE_PROCEDURE'&&missing.includes(c.id))&&!progress.confused){
+  const frame=request.level===3?(zh?'1. 先 ___。\n2. 再 ___。\n':'1. First ___.\n2. Then ___.\n'):zh?'我先 ___，再 ___。':'First I ___, then I ___.';
+  const cue=zh?'想象小车已经停下了。':'Picture the car coming to a stop.';
+  const prompt=zh?'从小车出发到量完距离，你会按什么顺序做？':'From starting the car to measuring the distance, what will you do in order?';
+  if(request.history.some(t=>t.role==='assistant'&&t.text.includes(prompt))){
+   return support+(zh?'把试跑想成一段小视频。你会拍下小车的哪两个动作？':'Imagine a short video. Which two actions would you film for the car test?');
+  }
+  return support+cue+'\n'+(request.level===1?'':frame+' ')+prompt;
+ }
  const fact=request.stage==='understand'&&request.level>1?(zh?request.task.translations?.['zh-CN']?.successCriteria?.[0]??request.task.successCriteria?.[0]:request.task.successCriteria?.[0]):undefined;
  const hint=fact?(zh?`题目写着：“${fact}”。 ${baseHint}`:`The task says: “${fact}”. ${baseHint}`):baseHint;
  const ack=progress.confused?(zh?`换个简单说法，我们先看看${object}。`:`Let’s put it simply and look at ${object}.`):concreteAcknowledgement(request,zh);

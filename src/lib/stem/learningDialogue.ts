@@ -35,8 +35,12 @@ export function learningDialogueInstruction(r:ChatRequest){
 
 export function confusionRepair(r:ChatRequest,zh:boolean){
  if(!unresolvedDifficulty(r.message))return;
- if(coachingObjects(r).object[0]==='风力小车'&&/风.*(?:推|吹)|帆.*(?:动|风)|wind.*push/i.test(r.message))
+ if(coachingObjects(r).object[0]==='风力小车'&&/风.*(?:推|吹)|帆.*(?:动|风)|wind.*push/i.test(r.message)){
+  if(r.level===3)return zh
+   ?'1. 想想你对着一张竖起来的薄纸吹气，纸会被推开。\n2. 小车的帆也会被风推，它连着车身。\n风从小车后面吹来，你猜车身会被帆带着往哪边走？'
+   :'1. Imagine blowing on a hanging sheet of paper. The air pushes it away.\n2. Wind pushes the sail too. The sail is attached to the car.\nIf wind blows from behind the car, which way might the sail pull it?';
   return zh?'想想吹一张竖起来的纸，纸会往后弯。小车的帆也能接住风。风从你这边吹过去，帆会往哪边弯？':'Picture blowing on a sheet of paper held upright. The car’s sail catches air too. Which way would the sail bend if you blew toward it?';
+ }
  const a=requestReadiness(r);
  if(a.missingCriteria?.length)return;
  const o=coachingObjects(r),object=o.object[zh?0:1],measure=o.measure[zh?0:1];

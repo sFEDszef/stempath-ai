@@ -1,5 +1,6 @@
 import type {ChatRequest,Message,StageId} from '@/types';
 import {requestReadiness,evidenceForStage,meaningfulEvidence,unsafeAction} from './readiness';
+import {taskRubric} from './rubrics';
 import {stageCheckpoints} from './stageCheckpoints';
 export const evidenceSlots:Record<StageId,readonly [string,string]>={
  understand:['BASIC_GOAL','SUCCESS_CONDITION'],imagine:['IDEA','CHOSEN_DIRECTION'],
@@ -122,6 +123,14 @@ export function repeatsAnsweredQuestion(text:string,request:ChatRequest){
  if(!/[?？]/.test(text)&&!text.includes('___')&&!/A[.)、][\s\S]*B[.)、]/.test(text))return false;
  const progress=conversationProgress(request);
  if(progress.choiceAnswer&&(answeredChoice(progress.choiceAnswer,text)||(/还是|\bor\b|A[.)、][\s\S]*B[.)、]/i.test(text)&&normalize(text).includes(normalize(progress.choiceAnswer)))))return true;
+ if(request.stage==='plan'&&!progress.confused){
+  const question=text.match(/[^。.!！\n]*[?？]/g)?.at(-1)??'';
+  const met=taskRubric(request.task).plan.filter(c=>progress.assessment.satisfiedCriteria?.includes(c.id));
+  if(met.some(c=>c.kind==='AT_LEAST_ONE_CONTROLLED_CONDITION')&&/哪.*(?:保持|一样|不变)|什么.*(?:保持|不变)|(?:which|what).*stay the same/i.test(question))return true;
+  if(request.history.some(t=>t.role==='student'&&/尺子|卷尺|ruler/i.test(t.text))||/尺子|卷尺|ruler/i.test(request.message)){
+   if(/用(?:什么|哪).*量|what.*use to measure/i.test(question))return true;
+  }
+ }
  const target=questionTarget(request.stage,text);
  // Coarse legacy slots do not represent the new task rubric. Only exact
  // answered questions/scaffolds are repetition; criterion targeting is finer.
